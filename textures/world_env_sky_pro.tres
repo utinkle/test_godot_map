@@ -1,0 +1,8 @@
+[gd_resource type="ProceduralSkyMaterial" format=3 uid="uid://c3avcqlgjrt2a"]
+
+[resource]
+sky_top_color = Color(0.717732, 0.767727, 0.837488, 1)
+sky_curve = 0.18
+ground_bottom_color = Color(0.0509804, 0.25098, 0.34902, 1)
+ground_curve = 0.0443829
+sun_angle_max = 62.5

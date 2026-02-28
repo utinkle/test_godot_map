@@ -1,0 +1,6 @@
+[gd_resource type="VoxelGeneratorScript" load_steps=2 format=3 uid="uid://bf08q32p8w8uh"]
+
+[ext_resource type="Script" uid="uid://txkpqb6ljuoc" path="res://scripts/WorldGenerator.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

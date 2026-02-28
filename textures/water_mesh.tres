@@ -1,0 +1,7 @@
+[gd_resource type="BoxMesh" format=3 uid="uid://cw7xsjlamrxo6"]
+
+[resource]
+lightmap_size_hint = Vector2i(3204, 1608)
+size = Vector3(20000, 5.1, 20000)
+subdivide_width = 300
+subdivide_depth = 300

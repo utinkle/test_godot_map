@@ -1,0 +1,40 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3 uid="uid://dcptigffvmvpf"]
+
+[ext_resource type="Shader" uid="uid://boo8wo0n6r5cb" path="res://shaders/water.gdshader" id="1_nipur"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_nipur"]
+noise_type = 0
+frequency = 0.008
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_qo0st"]
+seamless = true
+seamless_blend_skirt = 0.5
+as_normal_map = true
+noise = SubResource("FastNoiseLite_nipur")
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_161ia"]
+noise_type = 0
+frequency = 0.025
+fractal_type = 0
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_3psko"]
+seamless = true
+seamless_blend_skirt = 0.5
+as_normal_map = true
+noise = SubResource("FastNoiseLite_161ia")
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_nipur")
+shader_parameter/color_shallow = Color(0.01, 0.2, 0.3, 1)
+shader_parameter/color_deep = Color(0.3, 0.5, 0.6, 1)
+shader_parameter/shallow_level = 2.0
+shader_parameter/transparency = 0.6
+shader_parameter/normal_a = SubResource("NoiseTexture2D_qo0st")
+shader_parameter/normal_b = SubResource("NoiseTexture2D_3psko")
+shader_parameter/normal_scale = 0.05
+shader_parameter/wave_speed_a = 0.1
+shader_parameter/wave_speed_b = 0.18
+shader_parameter/normal_strength = 0.4
+shader_parameter/metallic = 0.0
+shader_parameter/roughness = 0.25

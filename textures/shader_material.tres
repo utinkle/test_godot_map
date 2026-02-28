@@ -1,0 +1,46 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3 uid="uid://u7h8t3chsaei"]
+
+[ext_resource type="Shader" uid="uid://cxt35hhm1kmyx" path="res://shaders/dirt_mix.gdshader" id="1_4yrqb"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_qbhyn"]
+noise_type = 0
+frequency = 0.05
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_tkuaf"]
+seamless = true
+noise = SubResource("FastNoiseLite_qbhyn")
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_52d6n"]
+noise_type = 5
+frequency = 0.2
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_7w8lc"]
+seamless = true
+noise = SubResource("FastNoiseLite_52d6n")
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_1jp80"]
+seed = 4444
+frequency = 0.003
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ygsur"]
+width = 1024
+height = 1024
+in_3d_space = true
+seamless = true
+noise = SubResource("FastNoiseLite_1jp80")
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4yrqb")
+shader_parameter/moisture_map = SubResource("NoiseTexture2D_ygsur")
+shader_parameter/dirt_detail_noise = SubResource("NoiseTexture2D_tkuaf")
+shader_parameter/grass_stroke_noise = SubResource("NoiseTexture2D_7w8lc")
+shader_parameter/dirt_dry_color = Color(0.65, 0.55, 0.45, 1)
+shader_parameter/dirt_wet_color = Color(0.25, 0.18, 0.12, 1)
+shader_parameter/grass_base_color = Color(0.35, 0.6, 0.25, 1)
+shader_parameter/grass_highlight_color = Color(0.45, 0.75, 0.3, 1)
+shader_parameter/dirt_uv_scale = 0.2
+shader_parameter/grass_uv_scale = 1.0
+shader_parameter/grass_threshold = 0.45
+shader_parameter/edge_bevel_size = 0.08

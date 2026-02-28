@@ -1,0 +1,20 @@
+[gd_resource type="VoxelMesherBlocky" load_steps=6 format=3 uid="uid://2224vm8owp1i"]
+
+[ext_resource type="Material" uid="uid://cs3pwl5vllo8s" path="res://textures/dirt_shader_material.tres" id="1_tkuaf"]
+
+[sub_resource type="VoxelBlockyModelEmpty" id="VoxelBlockyModelEmpty_4wnd8"]
+resource_name = "air"
+
+[sub_resource type="BoxMesh" id="BoxMesh_0lapn"]
+
+[sub_resource type="VoxelBlockyModelMesh" id="VoxelBlockyModelMesh_jsie2"]
+resource_name = "dirt"
+material_override_0 = ExtResource("1_tkuaf")
+collision_enabled_0 = true
+mesh = SubResource("BoxMesh_0lapn")
+
+[sub_resource type="VoxelBlockyLibrary" id="VoxelBlockyLibrary_qvu5t"]
+models = Array[VoxelBlockyModel]([SubResource("VoxelBlockyModelEmpty_4wnd8"), SubResource("VoxelBlockyModelMesh_jsie2")])
+
+[resource]
+library = SubResource("VoxelBlockyLibrary_qvu5t")

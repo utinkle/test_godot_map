@@ -1,0 +1,88 @@
+[gd_scene load_steps=14 format=3 uid="uid://b84pj7wqmj3jy"]
+
+[ext_resource type="Script" uid="uid://k7btjsttkc04" path="res://scripts/CameraController.gd" id="1_wgwml"]
+[ext_resource type="Script" uid="uid://buy6u2tbx6s6y" path="res://scripts/WorldManager.gd" id="1_x5n27"]
+[ext_resource type="Material" uid="uid://cs3pwl5vllo8s" path="res://textures/dirt_shader_material.tres" id="2_x5n27"]
+[ext_resource type="VoxelMesherBlocky" uid="uid://2224vm8owp1i" path="res://textures/voxel_mesher_blocky.tres" id="4_4wnd8"]
+[ext_resource type="PackedScene" uid="uid://dbamjne7q6vcu" path="res://scene/water_mesh.tscn" id="5_x5n27"]
+[ext_resource type="Material" uid="uid://c3avcqlgjrt2a" path="res://textures/world_env_sky_pro.tres" id="6_pi0uh"]
+[ext_resource type="ArrayMesh" uid="uid://bhy7ii8scuf51" path="res://textures/dirt.obj" id="6_qvu5t"]
+
+[sub_resource type="VoxelStreamMemory" id="VoxelStreamMemory_qvu5t"]
+
+[sub_resource type="Sky" id="Sky_x5n27"]
+sky_material = ExtResource("6_pi0uh")
+
+[sub_resource type="Environment" id="Environment_4wnd8"]
+background_mode = 2
+background_color = Color(0.670294, 0.780732, 0.89491, 1)
+sky = SubResource("Sky_x5n27")
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.647059, 0.654902, 0.670588, 1)
+fog_density = 1.0
+fog_aerial_perspective = 0.99
+fog_depth_begin = 256.0
+fog_depth_end = 4000.0
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_qvu5t"]
+noise_type = 0
+seed = 9999
+frequency = 0.006
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_pi0uh"]
+seamless = true
+noise = SubResource("FastNoiseLite_qvu5t")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hrphr"]
+albedo_texture = SubResource("NoiseTexture2D_pi0uh")
+uv1_triplanar = true
+
+[node name="MainScene" type="Node3D" node_paths=PackedStringArray("terrain_node")]
+script = ExtResource("1_x5n27")
+terrain_node = NodePath("VoxelLodTerrain")
+terrain_material = ExtResource("2_x5n27")
+
+[node name="CameraController" type="Camera3D" parent="." node_paths=PackedStringArray("terrain_viewer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 0)
+script = ExtResource("1_wgwml")
+terrain_viewer = NodePath("../TerrainViewer")
+min_height = 0.0
+metadata/_custom_type_script = "uid://k7btjsttkc04"
+
+[node name="WaterMesh" parent="." instance=ExtResource("5_x5n27")]
+
+[node name="VoxelLodTerrain" type="VoxelLodTerrain" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -256, 0, -256)
+stream = SubResource("VoxelStreamMemory_qvu5t")
+mesher = ExtResource("4_4wnd8")
+gi_mode = 1
+voxel_bounds = AABB(0, -128, 0, 512, 256, 512)
+lod_distance = 64.0
+lod_fade_duration = 0.25
+generate_collisions = false
+run_stream_in_editor = false
+full_load_mode_enabled = true
+threaded_update_enabled = true
+
+[node name="TerrainViewer" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 128, 0)
+
+[node name="VoxelViewer" type="VoxelViewer" parent="TerrainViewer"]
+view_distance = 512
+view_distance_vertical_ratio = 0.4
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_4wnd8")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.97312, 0.172264, -0.152848, -0.0479229, 0.497698, 0.866025, 0.225257, 0.850071, -0.476064, 0, 0, 0)
+light_color = Color(1, 1, 0.901961, 1)
+light_energy = 0.8
+shadow_enabled = true
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = ExtResource("6_qvu5t")
+surface_material_override/0 = SubResource("StandardMaterial3D_hrphr")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="."]

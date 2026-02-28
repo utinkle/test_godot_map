@@ -1,0 +1,19 @@
+[gd_resource type="Environment" load_steps=3 format=3 uid="uid://bxp8ufi1nygag"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_jsie2"]
+ground_bottom_color = Color(0.2, 0.168627, 0.133333, 1)
+ground_horizon_color = Color(0.662745, 0.670588, 0.686275, 1)
+
+[sub_resource type="Sky" id="Sky_7qmwd"]
+sky_material = SubResource("ProceduralSkyMaterial_jsie2")
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_7qmwd")
+ssao_radius = 1.5
+ssao_detail = 1.0
+glow_bloom = 0.2
+fog_light_color = Color(0.282601, 0.309194, 0.350571, 1)
+fog_light_energy = 0.2
+fog_sun_scatter = 0.03
+fog_aerial_perspective = 0.4

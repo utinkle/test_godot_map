@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3 uid="uid://dbamjne7q6vcu"]
+
+[ext_resource type="BoxMesh" uid="uid://cw7xsjlamrxo6" path="res://textures/water_mesh.tres" id="1_p85eg"]
+[ext_resource type="Material" uid="uid://dcptigffvmvpf" path="res://textures/water_material.tres" id="2_p85eg"]
+
+[node name="WaterMesh" type="MeshInstance3D"]
+mesh = ExtResource("1_p85eg")
+surface_material_override/0 = ExtResource("2_p85eg")

@@ -1,0 +1,237 @@
+[gd_resource type="ShaderMaterial" load_steps=9 format=3 uid="uid://cs3pwl5vllo8s"]
+
+[ext_resource type="Texture2D" uid="uid://baaba5plpkk4r" path="res://terrain/desert_mud_d.jpg" id="1_wgweh"]
+[ext_resource type="Texture2D" uid="uid://dxsnkdqx1r2em" path="res://terrain/desert_mud_n.jpg" id="2_60wch"]
+[ext_resource type="Texture2D" uid="uid://ch3y576r20pfx" path="res://textures/grass_01.png" id="2_r7t2c"]
+[ext_resource type="Texture2D" uid="uid://dga5c4c4n50b6" path="res://textures/grass_01_norm.png" id="3_6p2ah"]
+[ext_resource type="Texture2D" uid="uid://bc0xp4512scaw" path="res://textures/grass_01_rough.png" id="4_c5804"]
+
+[sub_resource type="Shader" id="Shader_52d6n"]
+code = "// NOTE: Shader automatically converted from Godot Engine 4.4.1.stable's StandardMaterial3D.
+
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+group_uniforms voxel;
+uniform vec2 u_lod_fade;
+group_uniforms;
+
+// === 基础泥土纹理 ===
+uniform vec4 albedo : source_color;
+uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform ivec2 albedo_texture_size;
+uniform float point_size : hint_range(0.1, 128.0, 0.1);
+
+// === 草地纹理 ===
+uniform sampler2D texture_grass : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D texture_grass_normal : hint_roughness_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D texture_grass_roughness : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+uniform float grass_color_scale = 0.6; // 允许你微调草地颜色
+
+// 这就是我们在 WorldManager 里生成的那张 512x512 的图
+uniform sampler2D global_data_map : filter_linear, repeat_disable;
+uniform float global_map_size = 512.0;
+
+// === 草地生长的气候阈值 ===
+// 湿度大于 0.45 开始长草，0.55 达到最茂密。通过 smoothstep 实现平滑渐变
+uniform float grass_moisture_min : hint_range(0.0, 1.0) = 0.45;
+uniform float grass_moisture_max : hint_range(0.0, 1.0) = 0.55;
+
+uniform float grass_temp_min : hint_range(0.0, 1.0) = 0.4;  // 温度下限，低于此基本无草
+uniform float grass_temp_max : hint_range(0.0, 1.0) = 0.7;  // 温度上限，高于此可能过热
+
+// === 全局细节采样 (泥土斑块) ===
+uniform sampler2D detail_noise : filter_linear_mipmap, repeat_enable;
+uniform float detail_scale : hint_range(0.001, 1.0) = 0.05;
+uniform float detail_strength : hint_range(0.0, 1.0) = 0.6;
+uniform vec3 top_dirt_albedo : source_color = vec3(0.62, 0.44, 0.30);
+
+uniform vec3 patch_dark_color : source_color = vec3(0.35, 0.28, 0.22); // 深坑/潮湿泥土色
+uniform vec3 patch_light_color : source_color = vec3(0.72, 0.68, 0.58); // 干旱/灰白沙土色
+
+varying vec3 world_pos;
+varying vec3 world_normal;
+
+uniform float roughness : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D texture_metallic : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 metallic_texture_channel;
+uniform sampler2D texture_roughness : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+
+uniform float specular : hint_range(0.0, 1.0, 0.01);
+uniform float metallic : hint_range(0.0, 1.0, 0.01);
+
+uniform sampler2D texture_normal : hint_roughness_normal, filter_linear_mipmap, repeat_enable;
+uniform float normal_scale : hint_range(-16.0, 16.0);
+
+uniform vec3 uv1_scale = vec3(3.0, 2.0, 1.0);
+uniform vec3 uv1_offset;
+uniform vec3 uv2_scale;
+uniform vec3 uv2_offset;
+
+void vertex() {
+	UV = UV * uv1_scale.xy + uv1_offset.xy;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+
+float get_hash(vec2 c) {
+	return fract(sin(dot(c.xy, vec2(12.9898,78.233))) * 43758.5453);
+}
+
+bool get_lod_fade_discard(vec2 screen_uv) {
+	// Terrible impl but can surely be optimized
+	float h = get_hash(screen_uv);
+	//ALBEDO = vec3(u_lod_fade.x, u_lod_fade.y, 0.0);
+	vec2 lod_fade = u_lod_fade;
+
+	//lod_fade = vec2(0.0);
+	if (lod_fade.y > 0.5) {
+		// Fade in
+		return lod_fade.x < h;
+	} else {
+		// Fade out
+		return lod_fade.x > h;
+	}
+}
+
+void fragment() {
+	if (get_lod_fade_discard(SCREEN_UV))
+		discard;
+	
+    // 1. 只作用顶面的遮罩
+	vec2 base_uv = UV;
+	vec3 n = normalize(world_normal);
+	float top_mask = clamp(n.y, 0.0, 1.0);
+	vec4 roughness_texture_channel = vec4(1.0, 0.0, 0.0, 0.0);
+	
+	vec3 final_albedo = vec3(1.0);
+	vec3 final_normalize = vec3(1.0);
+	float final_roughness = 1.0;
+	
+	vec4 dirt_tex = texture(texture_albedo, base_uv);
+	dirt_tex *= COLOR;
+	final_albedo = albedo.rgb * dirt_tex.rgb;
+
+    // ==========================================
+    // 3. 气候读取与草地合成 (Biome Blending)
+    // ==========================================
+    // 计算当前体素在全局气候图中的 UV 位置 (0.0 ~ 1.0)
+    vec2 global_uv = (world_pos.xz + 256.0) / global_map_size;
+
+    // 读取气候数据 (G=湿度, B=温度)
+    vec4 climate_data = texture(global_data_map, global_uv);
+    float moisture = climate_data.g;
+    float temperature = climate_data.b;
+	
+	// 湿度适宜因子
+	float moisture_factor = smoothstep(grass_moisture_min, grass_moisture_max, moisture);
+	// 温度适宜因子
+	float temp_factor = smoothstep(grass_temp_min, grass_temp_max, temperature);
+    
+    // 计算草地覆盖率 两者最小值
+	float grass_coverage = clamp(moisture_factor * temp_factor, 0.0, 1.0);
+    
+    // 确保草地只长在顶面
+    float final_grass_mask = grass_coverage * top_mask;
+    
+	if (final_grass_mask > 0.001) {
+	    // 采样草地贴图
+	    vec3 grass_tex = texture(texture_grass, base_uv).rgb;
+	    vec3 grass_color = grass_tex * grass_color_scale;
+
+	    // 将泥土和草地进行混合
+		final_albedo = mix(final_albedo, grass_color, final_grass_mask);
+		final_normalize = texture(texture_grass_normal, base_uv).rgb;
+		final_roughness = dot(texture(texture_grass_roughness, base_uv), roughness_texture_channel);
+	} else {
+		final_normalize = texture(texture_normal, base_uv).rgb;
+		if (top_mask > 0.001)
+			final_roughness = dot(texture(texture_roughness, base_uv), roughness_texture_channel);
+	}
+    
+    // ==========================================
+    // 4. 叠加全局细节斑块 (统一光影感)
+    // ==========================================
+	vec3 final_detail = vec3(1.0);
+	
+	if (top_mask > 0.001 && detail_strength > 0.0) {
+		vec2 noise_uv = world_pos.xz * detail_scale;
+        float noise_small = texture(detail_noise, noise_uv).r;
+        float noise_tiny  = texture(detail_noise, noise_uv * 3.7).r;
+        
+        // 原始噪声值，不使用硬性的 smoothstep 卡死
+        float noise_val = noise_small * 0.7 + noise_tiny * 0.3;
+        
+        // 【核心修改】：分离出“深色区”和“浅色区”两个平滑遮罩
+        // 当 noise 小于 0.45 时开始变暗，达到 0.15 时最暗
+        float dark_mask = smoothstep(0.45, 0.15, noise_val); 
+        // 当 noise 大于 0.55 时开始变亮，达到 0.85 时呈现纯灰黄色
+        float light_mask = smoothstep(0.55, 0.85, noise_val);
+        
+        // 动态调整斑块强度 (草地上的斑块稍微弱一点，以免看起来太脏)
+        float current_strength = detail_strength;
+        if (final_grass_mask > 0.001) {
+            current_strength *= 0.6; 
+        }
+
+        // 步骤 A：应用深色斑块
+        // 深色区我们依然用乘法 (或者 mix) 来加深底色，这样能保留原材质的色彩倾向
+        vec3 patch_result = mix(final_albedo, final_albedo * patch_dark_color, dark_mask * current_strength);
+        
+        // 步骤 B：应用浅色/灰黄沙土斑块
+        // 浅色区我们【直接 mix 颜色】，覆盖掉底色！这样你配置的“灰白/灰黄”才能真正显现出来！
+        patch_result = mix(patch_result, patch_light_color, light_mask * current_strength);
+        
+        // 将斑块结果应用到最终颜色上 (受 top_mask 保护，边缘平滑消失)
+        final_albedo = mix(final_albedo, patch_result, top_mask);
+	}
+
+	ALBEDO = final_albedo * final_detail;
+	ROUGHNESS = final_roughness * roughness;
+	NORMAL_MAP = final_normalize;
+	NORMAL_MAP_DEPTH = normal_scale;
+	SPECULAR = 0.3;
+}"
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_7w8lc"]
+frequency = 0.04
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_1jp80"]
+seamless = true
+noise = SubResource("FastNoiseLite_7w8lc")
+
+[resource]
+render_priority = 0
+shader = SubResource("Shader_52d6n")
+shader_parameter/u_lod_fade = Vector2(0, 0)
+shader_parameter/albedo = Color(0.821789, 0.821789, 0.821789, 1)
+shader_parameter/texture_albedo = ExtResource("1_wgweh")
+shader_parameter/albedo_texture_size = Vector2i(1024, 1024)
+shader_parameter/point_size = 1.0
+shader_parameter/texture_grass = ExtResource("2_r7t2c")
+shader_parameter/texture_grass_normal = ExtResource("3_6p2ah")
+shader_parameter/texture_grass_roughness = ExtResource("4_c5804")
+shader_parameter/grass_color_scale = 0.85
+shader_parameter/global_map_size = 512.0
+shader_parameter/grass_moisture_min = 0.45
+shader_parameter/grass_moisture_max = 0.55
+shader_parameter/grass_temp_min = 0.4
+shader_parameter/grass_temp_max = 0.7
+shader_parameter/detail_noise = SubResource("NoiseTexture2D_1jp80")
+shader_parameter/detail_scale = 0.01
+shader_parameter/detail_strength = 0.8
+shader_parameter/top_dirt_albedo = Color(0.405407, 0.375064, 0.359889, 1)
+shader_parameter/patch_dark_color = Color(0.271598, 0.214433, 0.165394, 1)
+shader_parameter/patch_light_color = Color(0.591456, 0.550526, 0.44823, 1)
+shader_parameter/roughness = 0.4
+shader_parameter/metallic_texture_channel = Vector4(1, 0, 0, 0)
+shader_parameter/texture_roughness = ExtResource("4_c5804")
+shader_parameter/specular = 0.5
+shader_parameter/metallic = 0.0
+shader_parameter/texture_normal = ExtResource("2_60wch")
+shader_parameter/normal_scale = 1.0
+shader_parameter/uv1_scale = Vector3(3, 2, 1)
+shader_parameter/uv1_offset = Vector3(0, 0, 0)
+shader_parameter/uv2_scale = Vector3(0, 0, 0)
+shader_parameter/uv2_offset = Vector3(0, 0, 0)
